@@ -18,6 +18,35 @@ export interface Page<T> {
   total: number;
 }
 
+export interface Notification {
+  id: string;
+  user_id: string;
+  company_id: string | null;
+  kind: string;
+  title: string;
+  body: string;
+  data: unknown;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationPreferences {
+  notify_email: boolean;
+}
+
+export interface Plan {
+  code: string;
+  name: string;
+  description: string;
+  modules: string[];
+  customizable: boolean;
+  billing_cycles: string[];
+  monthly_price_cents: number | null;
+  annual_price_cents: number | null;
+  usage_rate_bp: number | null;
+  currency: string;
+}
+
 export interface Company {
   id: string;
   legal_name: string;
