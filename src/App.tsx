@@ -5,10 +5,14 @@ import { AuthScreen } from './components/AuthScreen';
 import { Brand } from './components/Brand';
 import { CompanyDetailPanel } from './components/CompanyDetail';
 import { CompanyQueue } from './components/CompanyQueue';
+import { NotificationPreferencesPage } from './components/NotificationPreferencesPage';
+import { NotificationsPage } from './components/NotificationsPage';
 import { Overview, type QueueCounts } from './components/Overview';
+import { PasswordChangePage } from './components/PasswordChangePage';
+import { PlanCatalogPage } from './components/PlanCatalogPage';
 import { statusLabel } from './lib/format';
 
-type View = 'overview' | 'queue';
+type View = 'overview' | 'queue' | 'plans' | 'notifications' | 'preferences' | 'password';
 type Access = 'checking' | 'granted' | 'denied';
 
 const STATUSES = ['draft', 'submitted', 'under_review', 'needs_correction', 'approved', 'rejected', 'suspended'];
@@ -46,6 +50,7 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [access, setAccess] = useState<Access>('checking');
   const [bootError, setBootError] = useState('');
+  const [loginNotice, setLoginNotice] = useState('');
   const [view, setView] = useState<View>('overview');
   const [statusFilter, setStatusFilter] = useState('');
   const [subscriptionFilter, setSubscriptionFilter] = useState('');
@@ -124,8 +129,24 @@ export default function App() {
     setAuthenticated(false);
   }
 
+  function finishPasswordChange() {
+    clearTokens();
+    setLoginNotice('Palavra-passe alterada. Inicie sessão novamente.');
+    setProfile(null);
+    setCounts(null);
+    setSelectedCompanyId('');
+    setAccess('checking');
+    setAuthenticated(false);
+  }
+
   if (!authenticated) {
-    return <AuthScreen initialError={bootError} onAuthenticated={() => setAuthenticated(true)} />;
+    return (
+      <AuthScreen
+        initialError={bootError}
+        initialNotice={loginNotice}
+        onAuthenticated={() => { setLoginNotice(''); setAuthenticated(true); }}
+      />
+    );
   }
 
   if (access === 'checking') {
@@ -146,8 +167,14 @@ export default function App() {
     );
   }
 
-  const heading = queueHeading(statusFilter, subscriptionFilter);
+  const heading = view === 'queue' ? queueHeading(statusFilter, subscriptionFilter) : null;
   const documentsCount = (counts?.submitted || 0) + (counts?.under_review || 0);
+  const pageTitle = view === 'overview' ? 'Visão geral'
+    : view === 'plans' ? 'Planos'
+      : view === 'notifications' ? 'Notificações'
+        : view === 'preferences' ? 'Preferências'
+          : view === 'password' ? 'Segurança'
+            : heading?.title;
 
   return (
     <div className="console">
@@ -168,6 +195,36 @@ export default function App() {
             onClick={() => openQueue('', '')}
           >
             <span>Empresas</span>
+          </button>
+
+          <span className="sidebar__caption">CONTA</span>
+          <button
+            className={view === 'plans' ? 'nav-item nav-item--active' : 'nav-item'}
+            type="button"
+            onClick={() => { setView('plans'); setSelectedCompanyId(''); }}
+          >
+            <span>Planos</span>
+          </button>
+          <button
+            className={view === 'notifications' ? 'nav-item nav-item--active' : 'nav-item'}
+            type="button"
+            onClick={() => { setView('notifications'); setSelectedCompanyId(''); }}
+          >
+            <span>Notificações</span>
+          </button>
+          <button
+            className={view === 'preferences' ? 'nav-item nav-item--active' : 'nav-item'}
+            type="button"
+            onClick={() => { setView('preferences'); setSelectedCompanyId(''); }}
+          >
+            <span>Preferências</span>
+          </button>
+          <button
+            className={view === 'password' ? 'nav-item nav-item--active' : 'nav-item'}
+            type="button"
+            onClick={() => { setView('password'); setSelectedCompanyId(''); }}
+          >
+            <span>Segurança</span>
           </button>
 
           <span className="sidebar__caption">FILAS</span>
@@ -230,12 +287,16 @@ export default function App() {
       <main className="main">
         <header className="page-head">
           <div>
-            <span className="eyebrow">{view === 'overview' ? 'PLATAFORMA' : heading.eyebrow}</span>
-            <h1>{view === 'overview' ? 'Visão geral' : heading.title}</h1>
+            <span className="eyebrow">{view === 'queue' ? heading?.eyebrow : 'PLATAFORMA'}</span>
+            <h1>{pageTitle}</h1>
             <p>
               {view === 'overview'
                 ? `${documentsCount} processos aguardam revisão · ${counts?.pending_payment ?? 0} pagamentos por registar`
-                : heading.description}
+                : view === 'plans' ? 'Consulte os planos e condições disponíveis no catálogo da API.'
+                  : view === 'notifications' ? 'Alertas e atualizações enviados à sua conta.'
+                    : view === 'preferences' ? 'Configure as notificações enviadas para o seu email.'
+                      : view === 'password' ? 'Proteja a sua conta de administrador.'
+                        : heading?.description}
             </p>
           </div>
           <div className="page-head__actions">
@@ -247,6 +308,14 @@ export default function App() {
 
         {view === 'overview' ? (
           <Overview counts={counts} refreshKey={refreshKey} onOpenQueue={openQueue} />
+        ) : view === 'plans' ? (
+          <PlanCatalogPage refreshKey={refreshKey} />
+        ) : view === 'notifications' ? (
+          <NotificationsPage refreshKey={refreshKey} />
+        ) : view === 'preferences' ? (
+          <NotificationPreferencesPage refreshKey={refreshKey} />
+        ) : view === 'password' ? (
+          <PasswordChangePage onChanged={finishPasswordChange} />
         ) : (
           <div className={selectedCompanyId ? 'workspace workspace--split' : 'workspace'}>
             <CompanyQueue

@@ -2,19 +2,22 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, login } from '../api/client';
 import { Brand } from './Brand';
 
-export function AuthScreen({ onAuthenticated, initialError = '' }: {
+export function AuthScreen({ onAuthenticated, initialError = '', initialNotice = '' }: {
   onAuthenticated: () => void;
   initialError?: string;
+  initialNotice?: string;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
+  const [notice, setNotice] = useState(initialNotice);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       await login(email.trim(), password);
       onAuthenticated();
@@ -81,6 +84,7 @@ export function AuthScreen({ onAuthenticated, initialError = '' }: {
             />
           </label>
           {error && <div className="notice notice--error" role="alert">{error}</div>}
+          {notice && <div className="notice notice--success" role="status">{notice}</div>}
           <button className="btn btn--primary btn--block" type="submit" disabled={busy}>
             {busy ? 'A validar…' : 'Entrar no console'}
           </button>
