@@ -10,6 +10,14 @@ const apiBaseUrl = (import.meta.env.PROD || useLocalDevProxy
 
 const ACCESS_TOKEN_KEY = 'agatha_admin_access_token';
 const REFRESH_TOKEN_KEY = 'agatha_admin_refresh_token';
+export const SESSION_EXPIRED_EVENT = 'agatha:session-expired';
+
+function expireSession(): void {
+  clearTokens();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -66,21 +74,33 @@ export async function logoutSession(): Promise<void> {
   }
 }
 
+let renewalPromise: Promise<boolean> | null = null;
+
 async function renewSession(): Promise<boolean> {
   const refreshToken = sessionStorage.getItem(REFRESH_TOKEN_KEY);
   if (!refreshToken) return false;
+  if (renewalPromise) return renewalPromise;
 
-  const response = await fetch(`${apiBaseUrl}/auth/refresh`, {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh_token: refreshToken }),
-  });
-  if (!response.ok) {
-    clearTokens();
-    return false;
-  }
-  saveTokens(await response.json() as TokenResponse);
-  return true;
+  renewalPromise = (async () => {
+    try {
+      const response = await fetch(`${apiBaseUrl}/auth/refresh`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!response.ok) {
+        expireSession();
+        return false;
+      }
+      saveTokens(await response.json() as TokenResponse);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      renewalPromise = null;
+    }
+  })();
+  return renewalPromise;
 }
 
 async function requestResponse(path: string, method: string, body: unknown, retry = true): Promise<Response> {

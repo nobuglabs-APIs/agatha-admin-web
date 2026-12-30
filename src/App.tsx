@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, clearTokens, hasSession, logoutSession, request } from './api/client';
+import { ApiError, clearTokens, hasSession, logoutSession, request, SESSION_EXPIRED_EVENT } from './api/client';
 import type { Company, Page, UserProfile } from './api/types';
 import { AuthScreen } from './components/AuthScreen';
 import { Brand } from './components/Brand';
@@ -102,6 +102,27 @@ export default function App() {
   useEffect(() => {
     if (authenticated) void loadSession();
   }, [authenticated, loadSession]);
+
+  useEffect(() => {
+    const handleExpired = () => {
+      setProfile(null);
+      setCounts(null);
+      setAccess('checking');
+      setAuthenticated(false);
+      setBootError('A sessão expirou. Inicie sessão novamente.');
+    };
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      if (!hasSession()) handleExpired();
+      else void loadSession();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, [loadSession]);
 
   function refresh() {
     setRefreshKey((key) => key + 1);
